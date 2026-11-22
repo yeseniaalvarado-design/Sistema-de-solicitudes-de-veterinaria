@@ -321,10 +321,5 @@ def ValidarTransicionEstado(estado_actual, nuevo_estado):
     """
     permitidos = TRANSICIONES_ESTADO.get(estado_actual, [])
     return nuevo_estado in permitidos
-```[cite: 6, 7, 8, 9, 12]
+```
 
-### Ajustes que se hicieron en este archivo
-* **Nombre completo:** Se valida longitud de 3 a 100 caracteres y se restringe a letras, tildes, `ñ`, espacios, `'` y `-` (bloqueando números y otros símbolos)[cite: 6].
-* **Documento y teléfono:** Se normalizan los tipos de documento a `"CC"`, `"TI"`, `"CE"`, `"PP"` y `"NIT"`[cite: 7]; se valida documento numérico de 3 a 15 dígitos[cite: 7]; se valida tipo de teléfono (`Celular`, `Fijo`, `Corporativo`, `Otro`)[cite: 7] y teléfono de 10 dígitos numéricos[cite: 7].
-* **Correo y dirección:** Correo con límite de 254 caracteres, un único `@` y dominio válido[cite: 7]; dirección opcional que, si se escribe, exige entre 5 y 200 caracteres y caracteres comunes de dirección (`#`, `-`, `.`, `/`)[cite: 7].
-* **Fecha, plazo y estados:** Se valida que la fecha de radicación use `datetime` y no sea futura[cite: 8], se incluye `CalcularFechaMaximaRespuesta` con el plazo de 30 días[cite: 9] y se restringen los cambios de estado al flujo `Registrada` -> `En proceso` -> `Solucionada`[cite: 9].
