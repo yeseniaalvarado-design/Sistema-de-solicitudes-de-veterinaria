@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import time
 from datetime import datetime, timedelta
@@ -9,7 +10,6 @@ try:
         CAMPOS_PQRS,
         RUTA_DATA,
         asegurar_existencia_archivos,
-        buscar_pqrs_por_tipo_y_id,
         guardar_pqrs,
         obtener_siguiente_id,
         obtener_todas_pqrs,
@@ -31,7 +31,6 @@ try:
         TIPOS_MASCOTA,
         TIPOS_SOLICITUD,
         TIPOS_TELEFONO,
-        ValidarEntero,
         ValidarEnteroRango,
         ValidarOpcionTexto,
         ValidarTexto,
@@ -42,7 +41,6 @@ except ImportError:
         CAMPOS_PQRS,
         RUTA_DATA,
         asegurar_existencia_archivos,
-        buscar_pqrs_por_tipo_y_id,
         guardar_pqrs,
         obtener_siguiente_id,
         obtener_todas_pqrs,
@@ -64,7 +62,6 @@ except ImportError:
         TIPOS_MASCOTA,
         TIPOS_SOLICITUD,
         TIPOS_TELEFONO,
-        ValidarEntero,
         ValidarEnteroRango,
         ValidarOpcionTexto,
         ValidarTexto,
@@ -82,7 +79,6 @@ def limpiar_pantalla():
 
 
 def _solicitar_nombre():
-    import re
     patron = re.compile(r"^[A-Za-zÁÉÍÓÚáéíóúÑñ'\- ]+$")
     while True:
         nombre = input("Nombre completo (3 a 100 caracteres): ").strip()
@@ -117,7 +113,6 @@ def _solicitar_telefono():
 
 
 def _solicitar_correo():
-    import re
     patron = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
     while True:
         correo = input("Correo electrónico: ").strip()
@@ -127,7 +122,6 @@ def _solicitar_correo():
 
 
 def _solicitar_direccion():
-    import re
     patron = re.compile(r"^[A-Za-z0-9ÁÉÍÓÚáéíóúÑñ#\-./ ]+$")
     while True:
         dir_txt = input("Dirección (opcional, Enter para omitir): ").strip()
@@ -139,7 +133,6 @@ def _solicitar_direccion():
 
 
 def _solicitar_asunto():
-    import re
     patron = re.compile(r"^[A-Za-z0-9ÁÉÍÓÚáéíóúÑñ.,;:¿?¡!()\"'\- ]+$")
     while True:
         asunto = input("Asunto o título (5 a 150 caracteres): ").strip()
@@ -170,6 +163,28 @@ def _solicitar_campus():
             if seleccion.lower() == sede.lower():
                 return sede
         print("[!] Campus no válido.")
+
+
+def _obtener_codigo_radicado(pqrs):
+    """Genera un código visible tipo PET-001 a partir del tipo y el ID numérico."""
+    tipo = str(pqrs.get("tipo_solicitud", "PQR")).strip()
+    prefijo = tipo[:3].upper() if tipo else "PQR"
+    raw_id = str(pqrs.get("id", "")).strip()
+    if raw_id.isdigit():
+        return f"{prefijo}-{int(raw_id):03d}"
+    return raw_id
+
+
+def _coincide_id_pqrs(pqrs, criterio_busqueda):
+    """Permite buscar por ID entero ('1', '001') o por código ('PET-001')."""
+    criterio = str(criterio_busqueda).strip().upper()
+    raw_id = str(pqrs.get("id", "")).strip().upper()
+    codigo = _obtener_codigo_radicado(pqrs).upper()
+    if criterio == raw_id or criterio == codigo:
+        return True
+    if raw_id.isdigit() and criterio.isdigit():
+        return int(raw_id) == int(criterio)
+    return False
 
 
 def autenticar_usuario():
@@ -224,6 +239,7 @@ def imprimir_comprobante_ascii(datos, guardar_archivo=True):
     borde = "+" + "-" * (ANCHO_RADICADO - 2) + "+"
     separador = "+" + "=" * (ANCHO_RADICADO - 2) + "+"
     direccion = str(datos.get("direccion", "")).strip() or "N/A"
+    codigo_visible = _obtener_codigo_radicado(datos)
 
     lineas = [
         borde,
@@ -231,7 +247,7 @@ def imprimir_comprobante_ascii(datos, guardar_archivo=True):
         separador,
         _formatear_centrada_120("DATOS DEL RADICADO"),
         borde,
-        _formatear_linea_120(f"ID de Registro   : {datos['id']}"),
+        _formatear_linea_120(f"ID Radicado      : {codigo_visible} (Consecutivo #{datos['id']})"),
         _formatear_linea_120(f"Tipo de Solicitud: {datos['tipo_solicitud']}"),
         _formatear_linea_120(f"Fecha Radicación : {datos['fecha_radicacion']}"),
         _formatear_linea_120(f"Fecha Máx Resp.  : {datos['fecha_maxima_respuesta']}"),
@@ -261,7 +277,7 @@ def imprimir_comprobante_ascii(datos, guardar_archivo=True):
     if guardar_archivo:
         carpeta_radicados = os.path.join(RUTA_DATA, "radicados")
         os.makedirs(carpeta_radicados, exist_ok=True)
-        nombre_limpio = str(datos["id"]).replace("/", "-")
+        nombre_limpio = str(codigo_visible).replace("/", "-")
         ruta_txt = os.path.join(carpeta_radicados, f"Radicado_{nombre_limpio}.txt")
         with open(ruta_txt, "w", encoding="utf-8") as f:
             f.write(comprobante + "\n")
@@ -300,15 +316,13 @@ def registrar_nueva_pqrs(usuario_activo):
     campus = _solicitar_campus()
 
     id_consecutivo = obtener_siguiente_id(tipo_solicitud)
-    prefijo = tipo_solicitud[:3].upper()
-    id_formateado = f"{prefijo}-{id_consecutivo:03d}"
 
     ahora = datetime.now()
     fecha_hoy = ahora.strftime("%Y-%m-%d %H:%M:%S")
     fecha_maxima = (ahora + timedelta(days=PLAZO_MAXIMO_DIAS)).strftime("%Y-%m-%d")
 
     datos_pqrs = {
-        "id": id_formateado,
+        "id": id_consecutivo,
         "nombre_completo": nombre,
         "tipo_documento": t_doc,
         "numero_documento": n_doc,
@@ -341,14 +355,14 @@ def registrar_nueva_pqrs(usuario_activo):
 def consultar_pqrs():
     limpiar_pantalla()
     print("--- CONSULTAR REGISTROS DE PQRS (PQR Pets) ---")
-    print("1. Buscar por ID de radicado (ej: PET-001)")
+    print("1. Buscar por ID o código de radicado (ej: PET-001 o 1)")
     print("2. Listar todas las PQRS registradas")
     opcion = ValidarEnteroRango("Seleccione una opción (1-2): ", 1, 2)
 
     todas = obtener_todas_pqrs()
     if opcion == 1:
-        id_buscar = ValidarTexto("Ingrese el ID del radicado a buscar: ").upper()
-        encontrada = next((p for p in todas if str(p.get("id", "")).strip().upper() == id_buscar), None)
+        id_buscar = ValidarTexto("Ingrese el ID o código del radicado a buscar: ").upper()
+        encontrada = next((p for p in todas if _coincide_id_pqrs(p, id_buscar)), None)
         if encontrada:
             imprimir_comprobante_ascii(encontrada)
         else:
@@ -359,14 +373,15 @@ def consultar_pqrs():
         else:
             print(f"\nTotal de PQRS encontradas: {len(todas)}")
             for p in todas:
+                codigo = _obtener_codigo_radicado(p)
                 print(
-                    f"  - [{p['id']}] {p['tipo_solicitud']} | Estado: {p['estado_peticion']} | "
+                    f"  - [{codigo} | ID {p['id']}] {p['tipo_solicitud']} | Estado: {p['estado_peticion']} | "
                     f"Mascota: {p['tipo_mascota']} | Campus: {p['campus_relacionado']}"
                 )
-            ver = ValidarEnteroRango("\n¿Desea ver el comprobante de algún ID? (1. Sí / 2. No): ", 1, 2)
+            ver = ValidarEnteroRango("\n¿Desea ver el comprobante de algún registro? (1. Sí / 2. No): ", 1, 2)
             if ver == 1:
-                id_buscar = ValidarTexto("Ingrese el ID del radicado: ").upper()
-                encontrada = next((p for p in todas if str(p.get("id", "")).strip().upper() == id_buscar), None)
+                id_buscar = ValidarTexto("Ingrese el ID o código del radicado: ").upper()
+                encontrada = next((p for p in todas if _coincide_id_pqrs(p, id_buscar)), None)
                 if encontrada:
                     imprimir_comprobante_ascii(encontrada)
                 else:
@@ -376,5 +391,165 @@ def consultar_pqrs():
 
 
 def actualizar_estado_pqrs():
-    limpiar_pantalla
-    
+    limpiar_pantalla()
+    print("--- ACTUALIZAR ESTADO DE PQRS (PQR Pets) ---")
+    id_buscar = ValidarTexto("Ingrese el ID o código del radicado a actualizar (ej: QJA-001 o 1): ").upper()
+
+    todas = obtener_todas_pqrs()
+    encontrada = next((p for p in todas if _coincide_id_pqrs(p, id_buscar)), None)
+
+    if not encontrada:
+        print(f"\n[!] Radicado '{id_buscar}' no encontrado.")
+        input("Presione Enter para continuar...")
+        return
+
+    actual = encontrada["estado_peticion"].strip()
+    codigo_visible = _obtener_codigo_radicado(encontrada)
+    print(f"\nRegistro: {codigo_visible} (ID {encontrada['id']})")
+    print(f"Estado actual: {actual}")
+    print("Flujo permitido: Registrada -> En proceso -> Solucionada")
+
+    transiciones = {
+        "Registrada": "En proceso",
+        "En proceso": "Solucionada",
+    }
+    siguiente_estado = transiciones.get(actual)
+
+    if not siguiente_estado:
+        print("[!] Esta PQRS ya está en estado 'Solucionada' y no admite más cambios.")
+        input("Presione Enter para continuar...")
+        return
+
+    confirmar = ValidarEnteroRango(
+        f"¿Desea cambiar el estado de '{actual}' a '{siguiente_estado}'? (1. Sí / 2. No): ",
+        1,
+        2,
+    )
+    if confirmar != 1:
+        print("Cambio cancelado.")
+        input("Presione Enter para continuar...")
+        return
+
+    tipo_sol = encontrada["tipo_solicitud"]
+    archivo_ruta = ARCHIVOS_PQRS.get(tipo_sol)
+    if not archivo_ruta or not os.path.exists(archivo_ruta):
+        print("[!] No se encontró el archivo de datos correspondiente.")
+        input("Presione Enter para continuar...")
+        return
+
+    id_real = str(encontrada["id"]).strip()
+    fecha_cierre = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    actualizado = False
+    nuevas_lineas = []
+
+    with open(archivo_ruta, "r", encoding="utf-8") as f:
+        for linea in f:
+            limpia = linea.strip()
+            if not limpia:
+                continue
+            partes = limpia.split("|")
+            if len(partes) >= len(CAMPOS_PQRS) and partes[0].strip() == id_real:
+                partes[16] = siguiente_estado
+                if siguiente_estado == "Solucionada":
+                    if len(partes) > len(CAMPOS_PQRS):
+                        partes[len(CAMPOS_PQRS)] = fecha_cierre
+                    else:
+                        partes.append(fecha_cierre)
+                nuevas_lineas.append("|".join(partes))
+                actualizado = True
+            else:
+                nuevas_lineas.append(limpia)
+
+    if actualizado:
+        with open(archivo_ruta, "w", encoding="utf-8") as f:
+            for item in nuevas_lineas:
+                f.write(item + "\n")
+        print(f"\n[OK] Estado actualizado exitosamente a '{siguiente_estado}'.")
+    else:
+        print("\n[!] No fue posible actualizar el registro.")
+
+    input("Presione Enter para continuar...")
+
+
+def mostrar_estadisticas():
+    limpiar_pantalla()
+    print("==========================================================")
+    print("              MÓDULO DE ESTADÍSTICAS PQR Pets             ")
+    print("==========================================================")
+
+    promedio_dias = calcular_promedio_dias_respuesta()
+    print(f"\n1. Promedio de días de respuesta (valor entero): {promedio_dias} días")
+
+    print("\n2. Distribución por tipo de mascota:")
+    for mascota, cant in estadisticas_por_mascota().items():
+        print(f"   - {mascota}: {cant}")
+
+    print("\n3. Proporción por canal de recepción:")
+    canales = estadisticas_por_canal()
+    if not canales:
+        print("   - Sin registros.")
+    else:
+        for canal, datos in canales.items():
+            print(f"   - {canal}: {datos['cantidad']} ({datos['porcentaje']}%)")
+
+    print("\n4. Distribución por Campus UdeA:")
+    campus_stats = estadisticas_por_campus()
+    if not campus_stats:
+        print("   - Sin registros.")
+    else:
+        for campus, cant in campus_stats.items():
+            print(f"   - {campus}: {cant}")
+
+    print("\n5. Efectividad y resolución por estado:")
+    for estado, datos in estadisticas_efectividad_estados().items():
+        print(f"   - {estado}: {datos['cantidad']} ({datos['porcentaje']}%)")
+
+    print("\n6. Alertas de Vencimiento:")
+    alertas = alertas_vencimiento_plazo()
+    print(f"   - Vencidas: {alertas['Vencidas']['cantidad']} ({alertas['Vencidas']['porcentaje']}%)")
+    print(f"   - Próximas a vencer: {alertas['Proximas_a_vencer']['cantidad']} ({alertas['Proximas_a_vencer']['porcentaje']}%)")
+
+    antiguas = obtener_pqrs_mas_antiguas()
+    if antiguas:
+        print("\n7. PQRS más antigua(s) registrada(s):")
+        for item in antiguas:
+            codigo = _obtener_codigo_radicado(item)
+            print(f"   - [{codigo}] Fecha: {item['fecha_radicacion']} | Asunto: {item['asunto_titulo']}")
+
+    input("\nPresione Enter para volver al menú principal...")
+
+
+def main():
+    usuario_activo = autenticar_usuario()
+
+    while True:
+        limpiar_pantalla()
+        print("==========================================================")
+        print("        PQR Pets - GESTIÓN DE SOLICITUDES VETERINARIAS    ")
+        print("==========================================================")
+        print(f"Usuario activo: {usuario_activo}")
+        print("----------------------------------------------------------")
+        print("1. Registrar PQRS")
+        print("2. Consultar PQRS")
+        print("3. Registrar Cambio en PQRS (Actualizar Estado)")
+        print("4. Estadísticas")
+        print("5. Salir")
+        print("==========================================================")
+
+        opcion = ValidarEnteroRango("Seleccione una opción (1-5): ", 1, 5)
+
+        if opcion == 1:
+            registrar_nueva_pqrs(usuario_activo)
+        elif opcion == 2:
+            consultar_pqrs()
+        elif opcion == 3:
+            actualizar_estado_pqrs()
+        elif opcion == 4:
+            mostrar_estadisticas()
+        elif opcion == 5:
+            print("\n¡Gracias por utilizar el sistema PQR Pets! Saliendo...")
+            sys.exit()
+
+
+if __name__ == "__main__":
+    main()
