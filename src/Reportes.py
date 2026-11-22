@@ -70,7 +70,7 @@ def estadisticas_por_mascota():
 
 
 def estadisticas_por_canal():
-    """2. Proporción de PQRS por canal de recepción[cite: 11]."""
+    """2. Proporción de PQRS por canal de recepción."""
     lista_pqrs = obtener_todas_pqrs()
     total = len(lista_pqrs)
     conteos = {}
@@ -92,7 +92,7 @@ def estadisticas_por_canal():
 
 
 def estadisticas_por_campus():
-    """3. Distribución geográfica de solicitudes por Campus UdeA[cite: 11]."""
+    """3. Distribución geográfica de solicitudes por Campus UdeA."""
     lista_pqrs = obtener_todas_pqrs()
     conteo = {}
 
@@ -104,7 +104,7 @@ def estadisticas_por_campus():
 
 
 def estadisticas_efectividad_estados():
-    """4. Porcentaje de efectividad y resolución por estado de PQRS[cite: 11]."""
+    """4. Porcentaje de efectividad y resolución por estado de PQRS."""
     lista_pqrs = obtener_todas_pqrs()
     total = len(lista_pqrs)
     estados_orden = ["Registrada", "En proceso", "Solucionada"]
@@ -130,7 +130,7 @@ def estadisticas_efectividad_estados():
 
 def alertas_vencimiento_plazo(dias_alerta=5):
     """
-    5. Alerta de vencimiento y control de plazo legal (30 días)[cite: 11].
+    5. Alerta de vencimiento y control de plazo legal (30 días).
     Retorna cantidad y porcentaje de PQRS próximas a vencer y vencidas entre las no solucionadas.
     """
     lista_pqrs = obtener_todas_pqrs()
