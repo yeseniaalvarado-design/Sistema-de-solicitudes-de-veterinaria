@@ -1,325 +1,263 @@
-import re
-from datetime import datetime, timedelta
+"""Módulo de validaciones del gestor de PQRS PQRPet.
+
+Aquí están todas las funciones que revisan si un dato ingresado por el
+administrador es correcto. Cada función de validación recibe el dato como
+texto y retorna True si es válido o False si no lo es.
+
+Al final del archivo hay dos funciones de apoyo (pedir_dato y elegir_opcion)
+que vuelven a pedir el dato hasta que el usuario lo escriba bien.
+"""
+
+import datetime
 
 
-# ==========================================
-# FUNCIONES GENERALES (MENÚS Y ENTRADAS)
-# ==========================================
+# ---------------------------------------------------------------------------
+# Listas con los valores permitidos (según el enunciado del proyecto)
+# ---------------------------------------------------------------------------
 
-def ValidarEntero(mensaje):
-    """Valida el ingreso de un número entero sin generar errores por texto."""
-    while True:
-        try:
-            return int(input(mensaje))
-        except ValueError:
-            print("Debe ingresar un numero entero, no aceptamos Caracteres!!!")
+TIPOS_DOCUMENTO = ['CC', 'TI', 'CE', 'PP', 'NIT']
 
+TIPOS_TELEFONO = ['Celular', 'Fijo', 'Corporativo', 'Otro']
 
-def ValidarFlotante(mensaje):
-    """Valida el ingreso de un número decimal o entero."""
-    while True:
-        try:
-            return float(input(mensaje))
-        except ValueError:
-            print("Debe ingresar un numero decimal o entero, no aceptamos Caracteres!!!")
+# Se escribe "Peticion" sin tilde para que coincida con el archivo Peticion.txt
+TIPOS_SOLICITUD = ['Peticion', 'Queja', 'Reclamo', 'Sugerencia']
 
+CANALES_RECEPCION = ['Presencial', 'Correo electrónico', 'Página web',
+                     'Teléfono', 'Redes sociales', 'Otro']
 
-def ValidarTexto(mensaje):
-    """Valida que el texto no esté vacío ni compuesto solo por espacios."""
-    while True:
-        texto = input(mensaje).strip()
-        if texto:
-            return texto
-        print("El campo no puede estar vacio. Por favor ingrese el texto!")
-
-
-def ValidarEnteroRango(mensaje, minimo, maximo):
-    """Valida un número entero dentro de un rango inclusivo [minimo, maximo]."""
-    while True:
-        try:
-            valor = int(input(mensaje))
-            if minimo <= valor <= maximo:
-                return valor
-            print(f"Opcion fuera de rango. Debe ingresar un numero entre {minimo} y {maximo}!")
-        except ValueError:
-            print("Debe ingresar un numero entero, no aceptamos Caracteres!!!")
-
-
-def ValidarOpcionTexto(mensaje, opciones_validas):
-    """
-    Valida que la entrada corresponda a una opción permitida (sin importar mayúsculas/minúsculas)
-    y retorna el valor canónico tal como está definido en opciones_validas.
-    """
-    mapa_opciones = {opc.lower(): opc for opc in opciones_validas}
-    while True:
-        entrada = input(mensaje).strip().lower()
-        if entrada in mapa_opciones:
-            return mapa_opciones[entrada]
-        print(f"Opcion no valida. Las opciones permitidas son: {', '.join(opciones_validas)}")
-
-
-# ==========================================
-# CONSTANTES DE DOMINIO DEL SISTEMA
-# ==========================================
-
-TIPOS_DOCUMENTO = {
-    "1": ("Cédula de ciudadanía", "CC"),
-    "2": ("Tarjeta de identidad", "TI"),
-    "3": ("Cédula de extranjería", "CE"),
-    "4": ("Pasaporte", "PP"),
-    "5": ("NIT", "NIT"),
-    "CC": ("Cédula de ciudadanía", "CC"),
-    "TI": ("Tarjeta de identidad", "TI"),
-    "CE": ("Cédula de extranjería", "CE"),
-    "PP": ("Pasaporte", "PP"),
-    "NIT": ("NIT", "NIT"),
-}
-
-TIPOS_TELEFONO = ["Celular", "Fijo", "Corporativo", "Otro"]
-TIPOS_SOLICITUD = ["Petición", "Queja", "Reclamo", "Sugerencia"]
-CANALES_RECEPCION = [
-    "Presencial",
-    "Correo electrónico",
-    "Página web",
-    "Teléfono",
-    "Redes sociales",
-    "Otro",
-]
-TIPOS_MASCOTA = ["Perro", "Gato", "Otro"]
+TIPOS_MASCOTA = ['Perro', 'Gato', 'Otro']
 
 CAMPUS_UDEA = [
-    "Campus Medellín - Ciudad Universitaria",
-    "Campus Medellín - Ciudadela Robledo",
-    "Campus en el Área de la salud",
-    "Campus Medellín - Sede de Posgrado",
-    "Campus Medellín - Edificio San Ignacio",
-    "Campus Medellín - Antigua Escuela de Derecho",
-    "Campus Medellín - Edificio Antioquia",
-    "Campus Medellín - Casas Patrimoniales",
-    "Campus Medellín - Edificio de Extensión",
+    'Campus Medellín - Ciudad Universitaria',
+    'Campus Medellín - Ciudadela Robledo',
+    'Campus en el Área de la salud',
+    'Campus Medellín - Sede de Posgrado',
+    'Campus Medellín - Edificio San Ignacio',
+    'Campus Medellín - Antigua Escuela de Derecho',
+    'Campus Medellín - Edificio Antioquia',
+    'Campus Medellín - Casas Patrimoniales',
+    'Campus Medellín - Edificio de Extensión',
 ]
 
-ESTADOS_PQRS = ["Registrada", "En proceso", "Solucionada"]
-TRANSICIONES_ESTADO = {
-    "Registrada": ["En proceso"],
-    "En proceso": ["Solucionada"],
-    "Solucionada": [],
-}
+ESTADOS = ['Registrada', 'En proceso', 'Solucionada']
+
+# Perfil de quien hace la solicitud (necesario para la estadística 6)
+PERFILES_SOLICITANTE = ['Estudiante', 'Docente', 'Administrativo', 'Ciudadano']
 
 
-# ==========================================
-# VALIDACIONES DEL SOLICITANTE
-# ==========================================
+# ---------------------------------------------------------------------------
+# Validaciones de los datos del solicitante
+# ---------------------------------------------------------------------------
 
-def ValidarNombreCompleto(mensaje="Ingrese el nombre completo: "):
+def validar_nombre(nombre):
+    """Valida el nombre: 3 a 100 caracteres, solo letras, espacios, ' y -."""
+    nombre = nombre.strip()
+    if len(nombre) < 3 or len(nombre) > 100:
+        return False
+
+    # Lista con los caracteres que NO son permitidos.
+    # isalpha() acepta letras con tilde y la ñ, pero no números.
+    invalidos = [c for c in nombre if not (c.isalpha() or c in " '-")]
+    return len(invalidos) == 0
+
+
+def validar_tipo_documento(tipo):
+    """Valida que el tipo de documento sea CC, TI, CE, PP o NIT."""
+    return tipo in TIPOS_DOCUMENTO
+
+
+def validar_numero_documento(numero):
+    """Valida el número de documento: solo dígitos, entre 3 y 15."""
+    return numero.isdigit() and 3 <= len(numero) <= 15
+
+
+def validar_tipo_telefono(tipo):
+    """Valida que el tipo de teléfono esté en la lista permitida."""
+    return tipo in TIPOS_TELEFONO
+
+
+def validar_telefono(telefono):
+    """Valida el teléfono: exactamente 10 dígitos."""
+    return telefono.isdigit() and len(telefono) == 10
+
+
+def validar_correo(correo):
+    """Valida el correo: estructura usuario@dominio.com, máximo 254 caracteres."""
+    if len(correo) == 0 or len(correo) > 254:
+        return False
+    if ' ' in correo or '|' in correo:
+        return False
+
+    # Debe tener un único símbolo @
+    if correo.count('@') != 1:
+        return False
+
+    usuario, dominio = correo.split('@')
+    if len(usuario) == 0:
+        return False
+
+    # El dominio debe tener al menos un punto y no empezar ni terminar en punto
+    # Ejemplo válido: correo.com    Ejemplos inválidos: correo   .com   correo.
+    if '.' not in dominio:
+        return False
+    if dominio.startswith('.') or dominio.endswith('.'):
+        return False
+
+    # La parte final (com, co, edu...) debe tener al menos 2 letras
+    extension = dominio.split('.')[-1]
+    return extension.isalpha() and len(extension) >= 2
+
+
+def validar_perfil(perfil):
+    """Valida que el perfil sea Estudiante, Docente, Administrativo o Ciudadano."""
+    return perfil in PERFILES_SOLICITANTE
+
+
+def validar_direccion(direccion):
+    """Valida la dirección: 5 a 200 caracteres, letras, números y # - . /"""
+    if len(direccion) < 5 or len(direccion) > 200:
+        return False
+
+    invalidos = [c for c in direccion if not (c.isalnum() or c in ' #-./')]
+    return len(invalidos) == 0
+
+
+# ---------------------------------------------------------------------------
+# Validaciones de la información de la PQRS
+# ---------------------------------------------------------------------------
+
+def validar_tipo_solicitud(tipo):
+    """Valida que el tipo sea Peticion, Queja, Reclamo o Sugerencia."""
+    return tipo in TIPOS_SOLICITUD
+
+
+def validar_canal_recepcion(canal):
+    """Valida que el canal de recepción esté en la lista permitida."""
+    return canal in CANALES_RECEPCION
+
+
+def validar_asunto(asunto):
+    """Valida el asunto: 5 a 150 caracteres, letras, números y puntuación."""
+    asunto = asunto.strip()
+    if len(asunto) < 5 or len(asunto) > 150:
+        return False
+
+    permitidos = " .,;:¿?¡!()-'\""
+    invalidos = [c for c in asunto if not (c.isalnum() or c in permitidos)]
+    return len(invalidos) == 0
+
+
+def validar_descripcion(descripcion):
+    """Valida la descripción: 20 a 2000 caracteres y no solo espacios."""
+    descripcion = descripcion.strip()
+    if '|' in descripcion:
+        # El | se usa para separar los campos en los archivos .txt
+        return False
+    return 20 <= len(descripcion) <= 2000
+
+
+def validar_tipo_mascota(mascota):
+    """Valida que la mascota sea Perro, Gato u Otro."""
+    return mascota in TIPOS_MASCOTA
+
+
+def validar_campus(campus):
+    """Valida que el campus esté en la lista de campus de la UdeA."""
+    return campus in CAMPUS_UDEA
+
+
+# ---------------------------------------------------------------------------
+# Validación de fechas
+# ---------------------------------------------------------------------------
+
+def es_bisiesto(anio):
+    """Retorna True si el año es bisiesto."""
+    return (anio % 4 == 0 and anio % 100 != 0) or anio % 400 == 0
+
+
+def validar_fecha(texto):
+    """Valida que el texto sea una fecha real con formato AAAA-MM-DD."""
+    # Revisar la forma: 10 caracteres y guiones en las posiciones 4 y 7
+    if len(texto) != 10 or texto[4] != '-' or texto[7] != '-':
+        return False
+
+    partes = texto.split('-')
+    if not (partes[0].isdigit() and partes[1].isdigit() and partes[2].isdigit()):
+        return False
+
+    anio = int(partes[0])
+    mes = int(partes[1])
+    dia = int(partes[2])
+
+    if mes < 1 or mes > 12:
+        return False
+
+    # Días que tiene cada mes (posición 0 = enero)
+    dias_por_mes = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    if es_bisiesto(anio):
+        dias_por_mes[1] = 29
+
+    return 1 <= dia <= dias_por_mes[mes - 1]
+
+
+def validar_fecha_radicacion(texto):
+    """Valida la fecha de radicación: formato AAAA-MM-DD y que no sea futura."""
+    if not validar_fecha(texto):
+        return False
+
+    partes = texto.split('-')
+    fecha = datetime.date(int(partes[0]), int(partes[1]), int(partes[2]))
+    hoy = datetime.date.today()
+    return fecha <= hoy
+
+
+# ---------------------------------------------------------------------------
+# Validación del cambio de estado
+# ---------------------------------------------------------------------------
+
+def validar_numero_id(texto):
+    """Valida que el ID ingresado sea un número entero mayor que cero."""
+    return texto.isdigit() and int(texto) > 0
+
+
+def validar_cambio_estado(estado_actual, estado_nuevo):
+    """Valida el flujo Registrada -> En proceso -> Solucionada (un paso a la vez)."""
+    if estado_actual not in ESTADOS or estado_nuevo not in ESTADOS:
+        return False
+
+    posicion_actual = ESTADOS.index(estado_actual)
+    posicion_nueva = ESTADOS.index(estado_nuevo)
+
+    # Solo se puede avanzar al estado siguiente
+    return posicion_nueva == posicion_actual + 1
+
+
+# ---------------------------------------------------------------------------
+# Funciones de apoyo: piden el dato hasta que sea válido
+# ---------------------------------------------------------------------------
+
+def pedir_dato(mensaje, funcion_validar, mensaje_error):
+    """Pide un dato por teclado y lo repite hasta que la validación sea True.
+
+    funcion_validar es el nombre de una de las funciones de arriba,
+    por ejemplo validar_telefono (se escribe sin paréntesis).
     """
-    3 a 100 caracteres; solo letras, espacios, tildes (á, é, í, ó, ú, ñ),
-    apóstrofes (') y guiones (-). No permite números ni otros símbolos.
-    """
-    patron = re.compile(r"^[A-Za-zÁÉÍÓÚáéíóúÑñ'\- ]+$")
-    while True:
-        nombre = input(mensaje).strip()
-        if not nombre:
-            print("El nombre completo es obligatorio.")
-            continue
-        if not (3 <= len(nombre) <= 100):
-            print("El nombre completo debe tener entre 3 y 100 caracteres.")
-            continue
-        if not patron.match(nombre):
-            print("El nombre solo permite letras, espacios, tildes, ñ, apóstrofes (') o guiones (-). No se permiten números.")
-            continue
-        return nombre
+    dato = input(mensaje).strip()
+    while not funcion_validar(dato):
+        print('   [!] ' + mensaje_error)
+        dato = input(mensaje).strip()
+    return dato
 
 
-def ValidarTipoDocumento(mensaje="Seleccione el tipo de documento (CC, TI, CE, PP, NIT): "):
-    """Retorna el código normalizado ('CC', 'TI', 'CE', 'PP', 'NIT')."""
-    while True:
-        print("Tipos de documento: 1. CC | 2. TI | 3. CE | 4. PP | 5. NIT")
-        entrada = input(mensaje).strip().upper()
-        if entrada in TIPOS_DOCUMENTO:
-            return TIPOS_DOCUMENTO[entrada][1]
-        print("Tipo de documento no válido. Use CC, TI, CE, PP o NIT.")
+def elegir_opcion(titulo, opciones):
+    """Muestra una lista numerada y retorna el texto de la opción elegida."""
+    print(titulo)
+    for i in range(len(opciones)):
+        print(f'   {i + 1}. {opciones[i]}')
 
+    eleccion = input('   Seleccione el número: ').strip()
+    while not (eleccion.isdigit() and 1 <= int(eleccion) <= len(opciones)):
+        print(f'   [!] Debe escribir un número entre 1 y {len(opciones)}.')
+        eleccion = input('   Seleccione el número: ').strip()
 
-def ValidarNumeroDocumento(mensaje="Ingrese el número de documento: "):
-    """Entre 3 y 15 dígitos, solo números."""
-    while True:
-        doc = input(mensaje).strip()
-        if not doc:
-            print("El número de documento es obligatorio.")
-            continue
-        if not doc.isdigit():
-            print("El número de documento solo debe contener números.")
-            continue
-        if not (3 <= len(doc) <= 15):
-            print("El número de documento debe tener entre 3 y 15 dígitos.")
-            continue
-        return doc
-
-
-def ValidarTipoTelefono(mensaje="Seleccione el tipo de teléfono: "):
-    """Celular, Fijo, Corporativo, Otro."""
-    return ValidarOpcionTexto(mensaje, TIPOS_TELEFONO)
-
-
-def ValidarTelefonoContacto(mensaje="Ingrese el teléfono de contacto (10 dígitos): "):
-    """Exactamente 10 dígitos numéricos, sin letras ni caracteres especiales."""
-    while True:
-        telefono = input(mensaje).strip()
-        if not telefono:
-            print("El teléfono de contacto es obligatorio.")
-            continue
-        if not telefono.isdigit() or len(telefono) != 10:
-            print("El teléfono de contacto debe tener exactamente 10 dígitos numéricos.")
-            continue
-        return telefono
-
-
-def ValidarCorreoElectronico(mensaje="Ingrese el correo electrónico: "):
-    """
-    Máximo 254 caracteres, estructura correo@dominio.com, un único '@'
-    y dominio válido con extensión.
-    """
-    patron = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
-    while True:
-        correo = input(mensaje).strip()
-        if not correo:
-            print("El correo electrónico es obligatorio.")
-            continue
-        if len(correo) > 254:
-            print("El correo electrónico no puede superar los 254 caracteres.")
-            continue
-        if correo.count("@") != 1 or not patron.match(correo):
-            print("Formato de correo inválido. Debe tener un único '@' y un dominio válido (ej. usuario@correo.com).")
-            continue
-        return correo
-
-
-def ValidarDireccion(mensaje="Ingrese la dirección (opcional, Enter para omitir): "):
-    """
-    Opcional. Si se ingresa, longitud entre 5 y 200 caracteres; permite letras,
-    números y caracteres comunes de dirección (#, -, ., / y espacios).
-    """
-    patron = re.compile(r"^[A-Za-z0-9ÁÉÍÓÚáéíóúÑñ#\-./ ]+$")
-    while True:
-        direccion = input(mensaje).strip()
-        if direccion == "":
-            return ""
-        if not (5 <= len(direccion) <= 200):
-            print("La dirección debe tener entre 5 y 200 caracteres.")
-            continue
-        if not patron.match(direccion):
-            print("La dirección contiene caracteres no permitidos. Solo se admiten letras, números, espacios y #, -, ., /.")
-            continue
-        return direccion
-
-
-# ==========================================
-# VALIDACIONES DE LA PQRS, FECHAS Y ESTADOS
-# ==========================================
-
-def ValidarTipoSolicitud(mensaje="Ingrese el tipo de solicitud (Petición, Queja, Reclamo, Sugerencia): "):
-    return ValidarOpcionTexto(mensaje, TIPOS_SOLICITUD)
-
-
-def ValidarFechaRadicacion(mensaje="Ingrese la fecha de radicación (YYYY-MM-DD o YYYY-MM-DD HH:MM, Enter para fecha/hora actual): "):
-    """
-    Retorna un objeto datetime válido y que no sea futuro respecto al momento actual.
-    """
-    formatos = ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"]
-    while True:
-        entrada = input(mensaje).strip()
-        ahora = datetime.now()
-        if entrada == "":
-            return ahora
-
-        fecha_dt = None
-        for fmt in formatos:
-            try:
-                fecha_dt = datetime.strptime(entrada, fmt)
-                break
-            except ValueError:
-                continue
-
-        if fecha_dt is None:
-            print("Formato de fecha inválido. Use AAAA-MM-DD o AAAA-MM-DD HH:MM.")
-            continue
-
-        if fecha_dt > ahora:
-            print("La fecha de radicación no puede ser una fecha futura.")
-            continue
-
-        return fecha_dt
-
-
-def CalcularFechaMaximaRespuesta(fecha_registro, dias_plazo=30):
-    """Calcula la fecha máxima de respuesta: fecha de registro + días calendario (30 por defecto)."""
-    return fecha_registro + timedelta(days=dias_plazo)
-
-
-def ValidarCanalRecepcion(mensaje="Ingrese el canal de recepción: "):
-    return ValidarOpcionTexto(mensaje, CANALES_RECEPCION)
-
-
-def ValidarAsuntoTitulo(mensaje="Ingrese el asunto o título de la PQRS: "):
-    """Entre 5 y 150 caracteres; letras, números y puntuación básica."""
-    patron = re.compile(r"^[A-Za-z0-9ÁÉÍÓÚáéíóúÑñ.,;:¿?¡!()\"'\- ]+$")
-    while True:
-        asunto = input(mensaje).strip()
-        if not asunto:
-            print("El asunto o título es obligatorio.")
-            continue
-        if not (5 <= len(asunto) <= 150):
-            print("El asunto o título debe tener entre 5 y 150 caracteres.")
-            continue
-        if not patron.match(asunto):
-            print("El asunto contiene caracteres no permitidos.")
-            continue
-        return asunto
-
-
-def ValidarDescripcionDetallada(mensaje="Ingrese la descripción detallada de la solicitud: "):
-    """Obligatoria, entre 20 y 2000 caracteres, sin quedar vacía ni solo con espacios."""
-    while True:
-        descripcion = input(mensaje).strip()
-        if not descripcion:
-            print("La descripción detallada es obligatoria y no puede estar vacía.")
-            continue
-        if not (20 <= len(descripcion) <= 2000):
-            print("La descripción detallada debe tener entre 20 y 2000 caracteres.")
-            continue
-        return descripcion
-
-
-def ValidarTipoMascota(mensaje="Ingrese el tipo de mascota (Perro, Gato, Otro): "):
-    return ValidarOpcionTexto(mensaje, TIPOS_MASCOTA)
-
-
-def ValidarCampusRelacionado(mensaje="Seleccione el campus relacionado: "):
-    while True:
-        print("\nCampus UdeA disponibles:")
-        for idx, campus in enumerate(CAMPUS_UDEA, start=1):
-            print(f"  {idx}. {campus}")
-        opcion = input(mensaje).strip()
-
-        if opcion.isdigit():
-            indice = int(opcion) - 1
-            if 0 <= indice < len(CAMPUS_UDEA):
-                return CAMPUS_UDEA[indice]
-
-        for campus in CAMPUS_UDEA:
-            if opcion.lower() == campus.lower():
-                return campus
-
-        print("Campus no válido. Seleccione un número de la lista o el nombre exacto del campus.")
-
-
-def ValidarTransicionEstado(estado_actual, nuevo_estado):
-    """
-    Valida que el cambio de estado siga el flujo permitido:
-    Registrada -> En proceso -> Solucionada.
-    """
-    permitidos = TRANSICIONES_ESTADO.get(estado_actual, [])
-    return nuevo_estado in permitidos
-```
-
+    return opciones[int(eleccion) - 1]

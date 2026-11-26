@@ -1,0 +1,89 @@
+======================================================================
+                   PQRPet - REPORTE DE ESTADÍSTICAS                   
+                    Generado: 2026-11-23 09:01:48                     
+======================================================================
+Total de PQRS registradas: 12000
+
+ESTADÍSTICA OBLIGATORIA
+----------------------------------------------------------------------
+   Promedio de días de respuesta: 14 días
+
+CANTIDAD POR TIPO DE DOCUMENTO
+----------------------------------------------------------------------
+   Peticion                                            3000     25.0%
+   Queja                                               3000     25.0%
+   Reclamo                                             3000     25.0%
+   Sugerencia                                          3000     25.0%
+
+1. DISTRIBUCIÓN POR TIPO DE MASCOTA
+----------------------------------------------------------------------
+   Perro                                               4027     33.6%
+   Gato                                                3892     32.4%
+   Otro                                                4081     34.0%
+
+2. PROPORCIÓN POR CANAL DE RECEPCIÓN
+----------------------------------------------------------------------
+   Presencial                                          1972     16.4%
+   Correo electrónico                                  1948     16.2%
+   Página web                                          1978     16.5%
+   Teléfono                                            2031     16.9%
+   Redes sociales                                      1989     16.6%
+   Otro                                                2082     17.4%
+
+3. DISTRIBUCIÓN POR CAMPUS UDEA
+----------------------------------------------------------------------
+   Campus Medellín - Ciudad Universitaria              1370     11.4%
+   Campus Medellín - Ciudadela Robledo                 1322     11.0%
+   Campus en el Área de la salud                       1350     11.2%
+   Campus Medellín - Sede de Posgrado                  1296     10.8%
+   Campus Medellín - Edificio San Ignacio              1361     11.3%
+   Campus Medellín - Antigua Escuela de Derecho        1344     11.2%
+   Campus Medellín - Edificio Antioquia                1309     10.9%
+   Campus Medellín - Casas Patrimoniales               1348     11.2%
+   Campus Medellín - Edificio de Extensión             1300     10.8%
+
+4. EFECTIVIDAD Y RESOLUCIÓN POR ESTADO
+----------------------------------------------------------------------
+   Registrada                                          4041     33.7%
+   En proceso                                          3968     33.1%
+   Solucionada                                         3991     33.3%
+   Tasa de efectividad (solucionadas): 33.3%
+
+5. ALERTA DE VENCIMIENTO (plazo superado o 5 días o menos)
+----------------------------------------------------------------------
+   PQRS activas: 8009
+   Vencidas                                            8009    100.0%
+   Próximas a vencer                                      0      0.0%
+   A tiempo                                               0      0.0%
+   Solucionadas después del plazo: 1226
+
+6a. PQRS POR PERFIL DEL SOLICITANTE
+----------------------------------------------------------------------
+   Estudiante                                          5350     44.6%
+   Docente                                             1841     15.3%
+   Administrativo                                      1787     14.9%
+   Ciudadano                                           3022     25.2%
+
+6b. PQRS REGISTRADAS POR FUNCIONARIO
+----------------------------------------------------------------------
+   admin_udea                                           987      8.2%
+   apineda_udea                                        1002      8.3%
+   cparra_udea                                          972      8.1%
+   dgiraldo_udea                                       1080      9.0%
+   fherrera_udea                                       1026      8.6%
+   jbedoya_udea                                         991      8.3%
+   jgomez_udea                                          991      8.3%
+   lrestrepo_udea                                       987      8.2%
+   mtorres_udea                                         972      8.1%
+   mvelez_udea                                          993      8.3%
+   rquintero_udea                                       978      8.2%
+   scardenas_udea                                      1021      8.5%
+
+PQRS ACTIVAS MÁS ANTIGUAS
+----------------------------------------------------------------------
+   Peticion     ID 86     radicada 2026-01-01 07:00:56  (En proceso)
+   Sugerencia   ID 1138   radicada 2026-01-01 07:26:27  (En proceso)
+   Sugerencia   ID 1795   radicada 2026-01-01 07:42:29  (Registrada)
+   Queja        ID 302    radicada 2026-01-01 07:42:43  (Registrada)
+   Peticion     ID 63     radicada 2026-01-01 08:06:39  (Registrada)
+======================================================================
